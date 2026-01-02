@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Analytics Dashboard | Professional Platform</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/dashboard.css') }}" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <!-- Professional Navbar -->
+    <nav class="navbar-modern">
+        <div class="container-fluid">
+            <div class="navbar-brand-modern">
+                <div class="brand-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="brand-text">
+                    <h1>Resume Analytics Platform</h1>
+                    <p>Professional Data Intelligence Dashboard</p>
+                </div>
+            </div>
+            <div class="navbar-actions">
+                <div class="navbar-stats">
+                    <div class="stat-badge">
+                        <i class="fas fa-file-pdf"></i>
+                        <div class="stat-info">
+                            <span class="stat-number">{{ analytics.total_resumes }}</span>
+                            <span class="stat-label">Resumes</span>
+                        </div>
+                    </div>
+                    <div class="stat-badge">
+                        <i class="fas fa-chart-pie"></i>
+                        <div class="stat-info">
+                            <span class="stat-number">{{ analytics.completeness_score }}%</span>
+                            <span class="stat-label">Complete</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="action-buttons">
+                    <button class="btn-action btn-reset" id="resetBtn" title="Reset: Move PDFs back and clear data">
+                        <i class="fas fa-redo"></i>
+                        <span>Reset</span>
+                    </button>
+                    <button class="btn-action btn-analyze" id="analyzeBtn" title="Start analyzing PDFs in pdf folder">
+                        <i class="fas fa-play"></i>
+                        <span>Start Analyzing</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        <!-- Hero Stats Section -->
+        <div class="hero-stats-section">
+            <div class="hero-card">
+                <div class="hero-content">
+                    <h2>Resume Analytics Overview</h2>
+                    <p>Comprehensive insights from {{ analytics.total_resumes }} processed resumes</p>
+                </div>
+                <div class="hero-metrics">
+                    <div class="hero-metric">
+                        <div class="metric-value">{{ analytics.success_rate }}%</div>
+                        <div class="metric-label">Success Rate</div>
+                    </div>
+                    <div class="hero-metric">
+                        <div class="metric-value">{{ analytics.avg_skills_per_resume }}</div>
+                        <div class="metric-label">Avg Skills/Resume</div>
+                    </div>
+                    <div class="hero-metric">
+                        <div class="metric-value">{{ analytics.completeness_score }}%</div>
+                        <div class="metric-label">Data Completeness</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary Statistics Cards - Cascading Layout -->
+        <div class="stats-grid-cascade">
+            <div class="stat-card-modern stat-primary cascade-item">
+                <div class="stat-icon-wrapper">
+                    <i class="fas fa-file-pdf"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">Total Resumes</div>
+                    <div class="stat-value">{{ analytics.total_resumes }}</div>
+                    <div class="stat-change">
+                        <i class="fas fa-arrow-up"></i>
+                        <span>All processed</span>
+                    </div>
+                </div>
+                <div class="stat-progress">
+                    <div class="progress-bar" style="width: 100%"></div>
+                </div>
+            </div>
+
+            <div class="stat-card-modern stat-success cascade-item">
+                <div class="stat-icon-wrapper">
+                    <i class="fas fa-envelope"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">With Email</div>
+                    <div class="stat-value">{{ analytics.with_email }}</div>
+                    <div class="stat-change">
+                        <span>{% if analytics.total_resumes > 0 %}{{ "%.1f"|format(analytics.with_email / analytics.total_resumes * 100) }}{% else %}0{% endif %}% coverage</span>
+                    </div>
+                </div>
+                <div class="stat-progress">
+                    <div class="progress-bar" style="width: {% if analytics.total_resumes > 0 %}{{ analytics.with_email / analytics.total_resumes * 100 }}{% else %}0{% endif %}%"></div>
+                </div>
+            </div>
+
+            <div class="stat-card-modern stat-info cascade-item">
+                <div class="stat-icon-wrapper">
+                    <i class="fas fa-code"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">With Skills</div>
+                    <div class="stat-value">{{ analytics.with_skills }}</div>
+                    <div class="stat-change">
+                        <span>{% if analytics.total_resumes > 0 %}{{ "%.1f"|format(analytics.with_skills / analytics.total_resumes * 100) }}{% else %}0{% endif %}% coverage</span>
+                    </div>
+                </div>
+                <div class="stat-progress">
+                    <div class="progress-bar" style="width: {% if analytics.total_resumes > 0 %}{{ analytics.with_skills / analytics.total_resumes * 100 }}{% else %}0{% endif %}%"></div>
+                </div>
+            </div>
+
+            <div class="stat-card-modern stat-warning cascade-item">
+                <div class="stat-icon-wrapper">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">Success Rate</div>
+                    <div class="stat-value">{{ analytics.success_rate }}%</div>
+                    <div class="stat-change">
+                        <i class="fas fa-check-circle"></i>
+                        <span>Extraction quality</span>
+                    </div>
+                </div>
+                <div class="stat-progress">
+                    <div class="progress-bar" style="width: {{ analytics.success_rate }}%"></div>
+                </div>
+            </div>
+
+            <div class="stat-card-modern stat-secondary cascade-item">
+                <div class="stat-icon-wrapper">
+                    <i class="fas fa-phone"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">With Phone</div>
+                    <div class="stat-value">{{ analytics.with_phone }}</div>
+                    <div class="stat-change">
+                        <span>{% if analytics.total_resumes > 0 %}{{ "%.1f"|format(analytics.with_phone / analytics.total_resumes * 100) }}{% else %}0{% endif %}% coverage</span>
+                    </div>
+                </div>
+                <div class="stat-progress">
+                    <div class="progress-bar" style="width: {% if analytics.total_resumes > 0 %}{{ analytics.with_phone / analytics.total_resumes * 100 }}{% else %}0{% endif %}%"></div>
+                </div>
+            </div>
+
+            <div class="stat-card-modern stat-purple cascade-item">
+                <div class="stat-icon-wrapper">
+                    <i class="fas fa-graduation-cap"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">With Education</div>
+                    <div class="stat-value">{{ analytics.with_education }}</div>
+                    <div class="stat-change">
+                        <span>{% if analytics.total_resumes > 0 %}{{ "%.1f"|format(analytics.with_education / analytics.total_resumes * 100) }}{% else %}0{% endif %}% coverage</span>
+                    </div>
+                </div>
+                <div class="stat-progress">
+                    <div class="progress-bar" style="width: {% if analytics.total_resumes > 0 %}{{ analytics.with_education / analytics.total_resumes * 100 }}{% else %}0{% endif %}%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Advanced Analytics Section -->
+        <div class="analytics-section">
+            <div class="section-title">
+                <h2><i class="fas fa-chart-bar"></i> Advanced Analytics</h2>
+                <p>Detailed insights and data distribution</p>
+            </div>
+            
+            <div class="analytics-grid">
+                <!-- Status Distribution -->
+                <div class="analytics-card">
+                    <div class="analytics-header">
+                        <h3><i class="fas fa-pie-chart"></i> Status Distribution</h3>
+                        <p>Extraction status breakdown</p>
+                    </div>
+                    <div class="analytics-body">
+                        <canvas id="statusChart"></canvas>
+                        <div class="status-stats">
+                            {% for status, count in analytics.status_distribution.items() %}
+                            <div class="status-stat-item">
+                                <div class="status-indicator status-{{ status.lower() }}"></div>
+                                <span class="status-name">{{ status }}</span>
+                                <span class="status-count">{{ count }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Completeness -->
+                <div class="analytics-card">
+                    <div class="analytics-header">
+                        <h3><i class="fas fa-tasks"></i> Data Completeness</h3>
+                        <p>Field extraction coverage</p>
+                    </div>
+                    <div class="analytics-body">
+                        <div class="completeness-list">
+                            {% for field, percentage in analytics.data_completeness.items() %}
+                            <div class="completeness-item">
+                                <div class="completeness-label">
+                                    <i class="fas fa-{{ 'envelope' if field == 'email' else 'phone' if field == 'phone' else 'code' if field == 'skills' else 'graduation-cap' if field == 'education' else 'briefcase' if field == 'experience' else 'folder' if field == 'projects' else 'user' }}"></i>
+                                    <span>{{ field.title() }}</span>
+                                </div>
+                                <div class="completeness-bar-wrapper">
+                                    <div class="completeness-bar">
+                                        <div class="completeness-fill" style="width: {{ percentage }}%"></div>
+                                    </div>
+                                    <span class="completeness-percentage">{{ percentage }}%</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Extraction Status Chart -->
+                <div class="analytics-card">
+                    <div class="analytics-header">
+                        <h3><i class="fas fa-chart-pie"></i> Extraction Status</h3>
+                        <p>Data extraction overview</p>
+                    </div>
+                    <div class="analytics-body">
+                        <canvas id="extractionChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Top Skills Chart -->
+                <div class="analytics-card">
+                    <div class="analytics-header">
+                        <h3><i class="fas fa-chart-bar"></i> Top Skills</h3>
+                        <p>Most common skills distribution</p>
+                    </div>
+                    <div class="analytics-body">
+                        <canvas id="skillsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Skills Section -->
+        {% if analytics.top_skills %}
+        <div class="skills-section">
+            <div class="section-title">
+                <h2><i class="fas fa-star"></i> Most Common Skills</h2>
+                <p>Top skills identified across all resumes</p>
+            </div>
+            <div class="section-card">
+                <div class="skills-grid">
+                    {% for skill_data in analytics.top_skills[:20] %}
+                    <div class="skill-card">
+                        <div class="skill-rank">{{ loop.index }}</div>
+                        <div class="skill-info">
+                            <div class="skill-name">{{ skill_data.skill }}</div>
+                            <div class="skill-meta">
+                                <span class="skill-count">{{ skill_data.count }} resume{{ 's' if skill_data.count > 1 else '' }}</span>
+                                <div class="skill-bar">
+                                    <div class="skill-bar-fill" style="width: {% if analytics.total_resumes > 0 %}{{ "%.1f"|format(skill_data.count / analytics.total_resumes * 100) }}{% else %}0{% endif %}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Resume Database Section -->
+        <div class="table-section">
+            <div class="section-card table-card">
+                <div class="section-header table-header">
+                    <div class="header-content">
+                        <div class="header-icon">
+                            <i class="fas fa-database"></i>
+                        </div>
+                        <div>
+                            <h2>Resume Database</h2>
+                            <p>Complete list of processed resumes with detailed information</p>
+                        </div>
+                    </div>
+                    <div class="table-controls">
+                        <div class="export-controls">
+                            <button class="btn-export btn-export-simple" onclick="exportSimpleCSV()" title="Export Name and Email only (duplicates removed by email)">
+                                <i class="fas fa-download"></i>
+                                Export (Name & Email)
+                            </button>
+                        </div>
+                        <div class="search-box">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="searchInput" placeholder="Search by name, email, skills...">
+                            <button class="clear-search" id="clearSearch" style="display: none;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="filter-group">
+                            <select id="statusFilter" class="filter-select">
+                                <option value="">All Status</option>
+                                <option value="Success">Success</option>
+                                <option value="Partial">Partial</option>
+                                <option value="Failed">Failed</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="table-wrapper">
+                    <table class="modern-table" id="resumesTable">
+                        <thead>
+                            <tr>
+                                <th class="sortable" data-sort="name">
+                                    <div class="th-content">
+                                        <i class="fas fa-user"></i>
+                                        <span>Name</span>
+                                        <i class="fas fa-sort sort-icon"></i>
+                                    </div>
+                                </th>
+                                <th class="sortable" data-sort="email">
+                                    <div class="th-content">
+                                        <i class="fas fa-envelope"></i>
+                                        <span>Email</span>
+                                        <i class="fas fa-sort sort-icon"></i>
+                                    </div>
+                                </th>
+                                <th class="sortable" data-sort="phone">
+                                    <div class="th-content">
+                                        <i class="fas fa-phone"></i>
+                                        <span>Phone</span>
+                                        <i class="fas fa-sort sort-icon"></i>
+                                    </div>
+                                </th>
+                                <th>
+                                    <div class="th-content">
+                                        <i class="fas fa-code"></i>
+                                        <span>Skills</span>
+                                    </div>
+                                </th>
+                                <th>
+                                    <div class="th-content">
+                                        <i class="fas fa-graduation-cap"></i>
+                                        <span>Education</span>
+                                    </div>
+                                </th>
+                                <th>
+                                    <div class="th-content">
+                                        <i class="fas fa-briefcase"></i>
+                                        <span>Experience</span>
+                                    </div>
+                                </th>
+                                <th>
+                                    <div class="th-content">
+                                        <i class="fas fa-project-diagram"></i>
+                                        <span>Projects</span>
+                                    </div>
+                                </th>
+                                <th class="sortable" data-sort="status">
+                                    <div class="th-content">
+                                        <i class="fas fa-check-circle"></i>
+                                        <span>Status</span>
+                                        <i class="fas fa-sort sort-icon"></i>
+                                    </div>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for resume in resumes %}
+                            <tr data-status="{{ resume.status.split(' ')[0] if resume.status else 'Unknown' }}" 
+                                data-name="{{ (resume.name or '').lower() }}"
+                                data-email="{{ (resume.email or '').lower() }}"
+                                data-phone="{{ (resume.phone or '').lower() }}">
+                                <td>
+                                    <div class="table-cell-name">
+                                        <div class="cell-name-primary">{{ resume.name or 'N/A' }}</div>
+                                        <div class="cell-name-filename" title="{{ resume.filename }}">
+                                            <i class="fas fa-file-pdf"></i>
+                                            {{ resume.filename }}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if resume.email %}
+                                    <a href="mailto:{{ resume.email }}" class="table-link email-link">
+                                        {{ resume.email }}
+                                    </a>
+                                    {% else %}
+                                    <span class="table-empty">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if resume.phone %}
+                                    <a href="tel:{{ resume.phone }}" class="table-link phone-link">
+                                        {{ resume.phone }}
+                                    </a>
+                                    {% else %}
+                                    <span class="table-empty">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if resume.skills %}
+                                    <div class="table-skills">
+                                        {% set skills_list = resume.skills.split(',')[:8] %}
+                                        {% for skill in skills_list %}
+                                        <span class="table-skill-tag">{{ skill.strip() }}</span>
+                                        {% endfor %}
+                                        {% if resume.skills.split(',')|length > 8 %}
+                                        <span class="table-skill-more">+{{ resume.skills.split(',')|length - 8 }} more</span>
+                                        {% endif %}
+                                    </div>
+                                    {% else %}
+                                    <span class="table-empty">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if resume.education %}
+                                    <div class="table-text-content" title="{{ resume.education }}">
+                                        {{ resume.education[:80] }}{% if resume.education|length > 80 %}...{% endif %}
+                                    </div>
+                                    {% else %}
+                                    <span class="table-empty">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if resume.experience %}
+                                    <div class="table-text-content" title="{{ resume.experience }}">
+                                        {{ resume.experience[:80] }}{% if resume.experience|length > 80 %}...{% endif %}
+                                    </div>
+                                    {% else %}
+                                    <span class="table-empty">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if resume.projects %}
+                                    <div class="table-text-content" title="{{ resume.projects }}">
+                                        {{ resume.projects[:80] }}{% if resume.projects|length > 80 %}...{% endif %}
+                                    </div>
+                                    {% else %}
+                                    <span class="table-empty">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if resume.status == 'Success' %}
+                                    <span class="table-status status-success">
+                                        <i class="fas fa-check-circle"></i>
+                                        Success
+                                    </span>
+                                    {% elif 'Partial' in resume.status %}
+                                    <span class="table-status status-warning">
+                                        <i class="fas fa-exclamation-circle"></i>
+                                        Partial
+                                    </span>
+                                    {% else %}
+                                    <span class="table-status status-danger">
+                                        <i class="fas fa-times-circle"></i>
+                                        Failed
+                                    </span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <div class="table-footer">
+                        <div class="table-info">
+                            <i class="fas fa-info-circle"></i>
+                            Showing <span id="visibleCount" class="count-highlight">{{ resumes|length }}</span> unique resume{{ 's' if resumes|length != 1 else '' }} 
+                            <span class="text-muted">(duplicates removed)</span>
+                        </div>
+                        <div class="table-actions">
+                            <button class="btn-export btn-export-simple" onclick="exportSimpleCSV()" title="Export Name and Email only (duplicates removed by email)">
+                                <i class="fas fa-download"></i>
+                                Export (Name & Email)
+                            </button>
+                            <button class="btn-export" onclick="exportTable()" title="Export full table data">
+                                <i class="fas fa-file-csv"></i>
+                                Export Full Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    <script>
+        const analytics = {{ analytics|tojson }};
+        const resumes = {{ resumes|tojson }};
+        initializeCharts(analytics);
+        initializeTable();
+        initializeActions();
+        ensureCardsVisible();
+    </script>
+</body>
+</html>
