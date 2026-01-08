@@ -159,15 +159,45 @@ class ResumeExtractor:
         return text
     
     def extract_email(self, text: str) -> Optional[str]:
-        """Extract email address from text"""
+        """Extract email address from text - improved to capture all valid emails properly"""
         emails = self.email_pattern.findall(text)
         if emails:
-            # Return the first valid email, prefer .com/.org/.edu domains
+            # Filter out common false positives
+            invalid_patterns = [
+                r'example\.com',
+                r'test@',
+                r'sample@',
+                r'your@',
+                r'email@',
+                r'@example',
+                r'\.png',
+                r'\.jpg',
+                r'\.gif',
+                r'\.pdf'
+            ]
+            
+            valid_emails = []
             for email in emails:
-                email_lower = email.lower()
-                if any(domain in email_lower for domain in ['.com', '.org', '.edu', '.net', '.in', '.co']):
-                    return email
-            return emails[0]  # Return first found if no preferred domain
+                email_lower = email.lower().strip()
+                # Skip if matches invalid patterns
+                if any(re.search(pattern, email_lower) for pattern in invalid_patterns):
+                    continue
+                # Skip if too short or doesn't look like a real email
+                if len(email_lower) < 5 or email_lower.count('@') != 1:
+                    continue
+                # Ensure it has a valid domain extension
+                if '.' in email_lower.split('@')[1]:
+                    valid_emails.append(email)
+            
+            if valid_emails:
+                # Return the first valid email, prefer common domains
+                preferred_domains = ['.com', '.org', '.edu', '.net', '.in', '.co', '.io', '.me']
+                for email in valid_emails:
+                    email_lower = email.lower()
+                    if any(domain in email_lower for domain in preferred_domains):
+                        return email.strip()
+                # Return first valid email if no preferred domain found
+                return valid_emails[0].strip()
         return None
     
     def extract_phone(self, text: str) -> Optional[str]:
@@ -189,42 +219,86 @@ class ResumeExtractor:
         return None
     
     def extract_name(self, text: str) -> Optional[str]:
-        """Extract name from resume text"""
+        """Extract name from resume text - improved to better identify person names"""
         lines = text.split('\n')
         
-        # Strategy 1: Look for common name patterns in first few lines
+        # Strategy 1: Look for common name patterns in first few lines (most resumes have name at top)
         name_patterns = [
             re.compile(r'^[A-Z][a-z]+\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?$'),  # First Last or First Middle Last
             re.compile(r'^[A-Z][A-Z\s]+$'),  # All caps names
+            re.compile(r'^[A-Z][a-z]+\s+[A-Z]\.?\s+[A-Z][a-z]+$'),  # First M. Last
         ]
         
-        # Check first 10 lines for name
-        for line in lines[:10]:
+        # Extended skip keywords
+        skip_keywords = [
+            'resume', 'cv', 'curriculum', 'vitae', 'email', 'phone', 'mobile', 'tel',
+            'address', 'objective', 'summary', 'experience', 'education', 'skills',
+            'profile', 'about', 'contact', 'linkedin', 'github', 'portfolio', 'website',
+            'professional', 'career', 'qualification', 'certification', 'project'
+        ]
+        
+        # Check first 15 lines for name (increased from 10)
+        for line in lines[:15]:
             line = line.strip()
             if not line or len(line) < 3:
                 continue
             
-            # Skip common headers
-            skip_keywords = ['resume', 'cv', 'curriculum', 'vitae', 'email', 'phone', 
-                           'address', 'objective', 'summary', 'experience', 'education']
-            if any(keyword in line.lower() for keyword in skip_keywords):
+            # Skip if line is too long (likely not a name)
+            if len(line) > 50:
+                continue
+            
+            # Skip common headers and keywords
+            line_lower = line.lower()
+            if any(keyword in line_lower for keyword in skip_keywords):
+                continue
+            
+            # Skip if contains email or phone patterns
+            if '@' in line or re.search(r'\d{3}[-.\s]?\d{3}[-.\s]?\d{4}', line):
                 continue
             
             # Check if line matches name pattern
             for pattern in name_patterns:
-                if pattern.match(line) and len(line.split()) <= 4:
-                    return line
+                if pattern.match(line):
+                    words = line.split()
+                    # Name should be 2-4 words
+                    if 2 <= len(words) <= 4:
+                        # Additional validation: each word should be reasonable length
+                        if all(2 <= len(word) <= 20 for word in words):
+                            return line
         
-        # Strategy 2: Look for lines with title case (2-4 words)
-        for line in lines[:15]:
+        # Strategy 2: Look for lines with title case (2-4 words) - more lenient
+        for line in lines[:20]:  # Increased search range
             line = line.strip()
+            if not line or len(line) < 3 or len(line) > 50:
+                continue
+            
             words = line.split()
             if 2 <= len(words) <= 4:
-                # Check if all words start with capital letter
-                if all(word[0].isupper() for word in words if word):
-                    # Skip if contains numbers or special chars
-                    if not re.search(r'[0-9@#$%^&*()]', line):
-                        return line
+                # Check if all words start with capital letter (title case)
+                if all(word and word[0].isupper() for word in words):
+                    # Skip if contains numbers, email, phone, or special chars
+                    if not re.search(r'[0-9@#$%^&*()+\-]', line):
+                        # Skip if contains skip keywords
+                        if not any(keyword in line.lower() for keyword in skip_keywords):
+                            # Additional check: words should be reasonable length
+                            if all(2 <= len(word) <= 20 for word in words):
+                                return line
+        
+        # Strategy 3: Look for name near email (often name appears just before email)
+        email_pattern = re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b')
+        for i, line in enumerate(lines[:20]):
+            if email_pattern.search(line):
+                # Check lines before email (name often appears 0-2 lines before email)
+                for j in range(max(0, i-2), i):
+                    prev_line = lines[j].strip()
+                    if prev_line and 3 <= len(prev_line) <= 50:
+                        words = prev_line.split()
+                        if 2 <= len(words) <= 4:
+                            if all(word and word[0].isupper() for word in words):
+                                if not re.search(r'[0-9@#$%^&*()+\-]', prev_line):
+                                    if not any(kw in prev_line.lower() for kw in skip_keywords):
+                                        if all(2 <= len(word) <= 20 for word in words):
+                                            return prev_line
         
         return None
     
@@ -390,7 +464,21 @@ class ResumeExtractor:
         projects = self.extract_projects(text)
         summary = self.extract_summary(text)
         
-        status = 'Success' if email else 'Partial - No email found'
+        # Clean and format name and email
+        if name:
+            name = name.strip()
+        if email:
+            email = email.strip().lower()
+        
+        # Determine status based on name and email extraction
+        if name and email:
+            status = 'Success'
+        elif email:
+            status = 'Partial - No name found'
+        elif name:
+            status = 'Partial - No email found'
+        else:
+            status = 'Partial - No name or email found'
         
         result = {
             'filename': pdf_path.name,
@@ -468,7 +556,7 @@ class ResumeExtractor:
         return results
     
     def save_to_csv(self, results: List[Dict[str, Optional[str]]]):
-        """Save extracted data to CSV file"""
+        """Save extracted data to CSV file with Name and Email as priority columns"""
         if not results:
             logger.warning("No results to save")
             return
@@ -479,6 +567,7 @@ class ResumeExtractor:
         mode = 'w' if self.overwrite_csv else 'a'
         
         with open(self.output_csv, mode, newline='', encoding='utf-8') as csvfile:
+            # Reorder fieldnames: filename, name, email first (priority columns)
             fieldnames = ['filename', 'name', 'email', 'phone', 'skills', 'education', 
                          'experience', 'projects', 'summary', 'status']
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
@@ -487,6 +576,11 @@ class ResumeExtractor:
                 writer.writeheader()
             
             for result in results:
+                # Ensure name and email are properly formatted
+                if result.get('name'):
+                    result['name'] = result['name'].strip()
+                if result.get('email'):
+                    result['email'] = result['email'].strip().lower()
                 writer.writerow(result)
         
         logger.info(f"Saved {len(results)} record(s) to {self.output_csv}")
